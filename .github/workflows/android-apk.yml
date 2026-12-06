@@ -25,6 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Start build log
+        run: echo "ANDROID_HOME=$ANDROID_HOME" > build.log
+
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -34,8 +37,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-
-      - uses: android-actions/setup-android@v3
 
       - name: Install dependencies
         run: npm ci 2>&1 | tee -a build.log; exit ${PIPESTATUS[0]}
@@ -50,6 +51,7 @@ jobs:
         if: failure()
         run: |
           # Surface the end of the log as an annotation so it shows on the PR checks.
+          touch build.log
           tail -n 60 build.log | grep -v '^\s*$' | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' > tail.txt
           echo "::error title=Android build failed::$(cat tail.txt)"
 
