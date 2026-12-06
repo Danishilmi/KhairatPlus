@@ -1,0 +1,71 @@
+name: Android APK
+
+# Builds the KhairatPlus Android app (a Capacitor wrapper around
+# https://khairatplus.vercel.app) and publishes the APK on a GitHub Release:
+#   - pushes to main          -> release "android-latest"
+#   - pull requests / manual  -> pre-release "android-preview"
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'capacitor.config.json', 'capacitor-www/**', 'package.json', 'package-lock.json', '.github/workflows/android-apk.yml']
+  pull_request:
+    paths: ['android/**', 'capacitor.config.json', 'capacitor-www/**', 'package.json', 'package-lock.json', '.github/workflows/android-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk KhairatPlus.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KhairatPlus-apk
+          path: KhairatPlus.apk
+
+      - name: Publish to GitHub Release
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            TAG=android-latest; TITLE="KhairatPlus Android (latest)"; PRE=""
+          else
+            TAG=android-preview; TITLE="KhairatPlus Android (preview)"; PRE="--prerelease"
+          fi
+          SHA=${{ github.event.pull_request.head.sha || github.sha }}
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" KhairatPlus.apk --target "$SHA" --title "$TITLE" $PRE \
+            --notes "Built from ${SHA}. Download KhairatPlus.apk below and open it on your Android phone to install."

@@ -1,0 +1,13 @@
+{
+  "appId": "my.khairatplus.app",
+  "appName": "KhairatPlus",
+  "webDir": "capacitor-www",
+  "server": {
+    "url": "https://khairatplus.vercel.app",
+    "errorPath": "index.html",
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

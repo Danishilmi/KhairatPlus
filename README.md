@@ -116,3 +116,20 @@ supabase/
   functions/admin-users/  Edge Function to create logins / reset passwords
 scripts/seed-demo.mjs     optional demo data
 ```
+
+## Android app (APK)
+
+The Android app is a [Capacitor](https://capacitorjs.com) wrapper that opens the live site
+(`https://khairatplus.vercel.app`) inside the app, so every web update on `main` shows up in the
+app without reinstalling. If the phone is offline it shows a small "no internet" page from
+`capacitor-www/`.
+
+- **Download:** the GitHub Actions workflow `Android APK` builds `KhairatPlus.apk` and attaches it to
+  the `android-latest` release (builds from pull requests go to the `android-preview` pre-release).
+  Open the APK on the phone and allow "Install unknown apps" when asked.
+- **Build locally:** needs Node 24, JDK 21 and the Android SDK. Run `npm ci`, `npm run android:sync`,
+  then `cd android && ./gradlew assembleDebug`. The APK is at
+  `android/app/build/outputs/apk/debug/app-debug.apk`.
+- **Icons/splash:** generated from `assets/` with `npx capacitor-assets generate --android`.
+- The APK is signed with a debug key that changes per build machine, so installing a newer APK
+  may require uninstalling the old one first.
