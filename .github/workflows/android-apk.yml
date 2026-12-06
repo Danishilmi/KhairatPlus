@@ -1,0 +1,79 @@
+name: Android APK
+
+# Builds the KhairatPlus Android app (a Capacitor wrapper around
+# https://khairatplus.vercel.app) and publishes the APK on a GitHub Release:
+#   - pushes to main          -> release "android-latest"
+#   - pull requests / manual  -> pre-release "android-preview"
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'capacitor.config.json', 'capacitor-www/**', 'package.json', 'package-lock.json', '.github/workflows/android-apk.yml']
+  pull_request:
+    paths: ['android/**', 'capacitor.config.json', 'capacitor-www/**', 'package.json', 'package-lock.json', '.github/workflows/android-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Start build log
+        run: echo "ANDROID_HOME=$ANDROID_HOME" > build.log
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm ci 2>&1 | tee -a build.log; exit ${PIPESTATUS[0]}
+
+      - name: Sync Capacitor
+        run: npx cap sync android 2>&1 | tee -a build.log; exit ${PIPESTATUS[0]}
+
+      - name: Build debug APK
+        run: cd android && ./gradlew assembleDebug --no-daemon 2>&1 | tee -a ../build.log; exit ${PIPESTATUS[0]}
+
+      - name: Report build error
+        if: failure()
+        run: |
+          # Surface the end of the log as an annotation so it shows on the PR checks.
+          touch build.log
+          tail -n 60 build.log | grep -v '^\s*$' | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' > tail.txt
+          echo "::error title=Android build failed::$(cat tail.txt)"
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk KhairatPlus.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KhairatPlus-apk
+          path: KhairatPlus.apk
+
+      - name: Publish to GitHub Release
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            TAG=android-latest; TITLE="KhairatPlus Android (latest)"; PRE=""
+          else
+            TAG=android-preview; TITLE="KhairatPlus Android (preview)"; PRE="--prerelease"
+          fi
+          SHA=${{ github.event.pull_request.head.sha || github.sha }}
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" KhairatPlus.apk --target "$SHA" --title "$TITLE" $PRE \
+            --notes "Built from ${SHA}. Download KhairatPlus.apk below and open it on your Android phone to install."

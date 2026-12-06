@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KhairatPlus</string>
+    <string name="title_activity_main">KhairatPlus</string>
+    <string name="package_name">my.khairatplus.app</string>
+    <string name="custom_url_scheme">my.khairatplus.app</string>
+</resources>
